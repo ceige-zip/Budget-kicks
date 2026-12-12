@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budget Kicks · Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="admin" style="padding-bottom:0">
+<header>
+  <a class="brand" href="index.html"><img src="logo.png" alt="Budget Kicks logo"><span class="brand-text"><b>Budget Kicks</b><small>Admin</small></span></a>
+  <div class="sp"></div>
+  <nav id="adminNav" hidden>
+    <button data-v="banners">Banner</button>
+    <button data-v="products">Edit list</button>
+    <button data-v="orders">Orders</button>
+    <button data-v="history">History</button>
+    <button data-v="chat">Chat</button>
+    <button data-v="reviews">Review</button>
+    <button id="outBtn" class="solid">Log out</button>
+  </nav>
+</header>
+<main id="view"></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script type="module" src="script.js"></script>
+</body>
+</html>

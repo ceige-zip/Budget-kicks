@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budget Kicks</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,800;1,800&family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="shop">
+<header>
+  <a class="brand" href="index.html"><img src="logo.png" alt="Budget Kicks logo"><span class="brand-text"><b>Budget Kicks</b><small>Shoes Shop</small></span></a>
+  <div class="links"><a class="on" href="index.html">Home</a><button class="link" data-g="Men">Men</button><button class="link" data-g="Women">Women</button><button class="link" data-g="Kids">Kids</button><a href="#brandsRow">Brands</a><button class="link" data-f="new">New Arrivals</button><button class="link sale" data-f="sale">Sale</button></div>
+  <nav>
+    <div class="sbox"><input id="searchBox" type="search" placeholder="Search sneakers..." aria-label="Search shoes"><button id="searchBtn" aria-label="Search"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button></div>
+    <button id="wishBtn" class="ib" aria-label="Wishlist"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg></button>
+    <button id="authBtn" class="solid">Log in</button>
+  </nav>
+</header>
+<section id="hero" class="hero"></section>
+<main>
+  <nav class="qbar"><button data-g="Men"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c0-2 1-3 3-3 2-1 3-3 4-5l3 3c1 1 3 2 5 2 2 .5 4 1 4 4v1H3z"/></svg>Men</button><button data-g="Women"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c0-2 1-3 3-3 2-1 3-3 4-5l3 3c1 1 3 2 5 2 2 .5 4 1 4 4v1H3z"/></svg>Women</button><button data-g="Kids"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c0-2 1-3 3-3 2-1 3-3 4-5l3 3c1 1 3 2 5 2 2 .5 4 1 4 4v1H3z"/></svg>Kids</button><a href="#brandsRow"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/></svg>Brands</a><button data-f="sale"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/></svg>Sale</button><button data-all><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>All Categories</button></nav>
+  <section id="shop"><div class="sh"><div><h2>Trending now</h2><p>Popular picks this week.</p></div><button class="link" data-all>View all →</button></div><p id="fnote" class="fnote" hidden></p><div id="products" class="grid"></div></section>
+  <section class="promos">
+    <div class="promo" id="pSale"><div><small></small><h3></h3><p></p><button class="lime" data-f="sale"></button></div><div class="pim"></div></div>
+    <div class="promo" id="pNew"><div><small></small><h3></h3><p></p><button class="white" data-all></button></div><div class="pim"></div></div>
+  </section>
+  <section id="brandsRow"><div class="sh sm"><h2>Shop by brand</h2></div><div id="brands" class="brands"></div>
+    <div class="sh sm" style="margin-top:22px"><h2>Shop by category</h2></div>
+    <div class="cats"><button data-c="Running">Running</button><button data-c="Lifestyle">Lifestyle</button><button data-c="Basketball">Basketball</button><button data-c="Training">Training</button><button data-c="Sneakers">Sneakers</button><button data-c="Slides">Slides</button><button data-c="Boots">Boots</button></div></section>
+  <section class="trust" id="trust"></section>
+</main>
+<footer>
+  <div><h4>Budget Kicks</h4><p>Your destination for fresh pairs at small prices. Quality, style and comfort, all in one place.</p></div>
+  <div><h5>Shop</h5><button class="link" data-g="Men">Men</button><button class="link" data-g="Women">Women</button><button class="link" data-g="Kids">Kids</button><button class="link" data-f="new">New Arrivals</button><button class="link" data-f="sale">Sale</button></div>
+  <div><h5>Sizes</h5><p>Every pair shows US and UK sizes, with men's and women's equivalents.</p></div>
+  <form id="nl"><h5>Newsletter</h5><p>Subscribe for offers and new arrivals.</p><div class="send"><input name="email" type="email" placeholder="Enter your email" required><button class="lime">Join</button></div></form>
+</footer>
+<div class="bottom"><button id="ordersBtn">Orders</button><button id="chatBtn">Chat</button><button id="reviewBtn">Review</button></div>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script type="module" src="script.js"></script>
+</body>
+</html>
