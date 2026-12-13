@@ -33,6 +33,17 @@ const isAdmin = u => u && ADMIN_EMAILS.includes(u.email);
 const clearSubs = () => { unsubs.forEach(f => f()); unsubs = []; };
 const listen = (q, cb) => unsubs.push(onSnapshot(q, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => toast(e.code)));
 
+const saveErr = x => toast(x.code === "permission-denied" ? "No permission. Paste the latest rules in Firebase > Firestore > Rules, then press Publish." : "Could not save: " + (x.code || x.message));
+const slider = (tr, dots, n, ms) => {
+  const idx = () => Math.round(tr.scrollLeft / tr.clientWidth), go = i => tr.scrollTo({ left: ((i + n) % n) * tr.clientWidth, behavior: "smooth" });
+  const mark = () => dots.forEach((b, k) => b.classList.toggle("on", k === idx()));
+  mark(); tr.onscroll = mark; dots.forEach((b, k) => b.onclick = () => go(k));
+  let x0 = null, s0 = 0;
+  tr.onpointerdown = e => { if (e.pointerType === "mouse") { x0 = e.clientX; s0 = tr.scrollLeft; } };
+  tr.onpointermove = e => { if (x0 === null) return; if (!tr.classList.contains("drag") && Math.abs(e.clientX - x0) > 6) { tr.classList.add("drag"); tr.setPointerCapture(e.pointerId); } if (tr.classList.contains("drag")) tr.scrollLeft = s0 - (e.clientX - x0); };
+  tr.onpointerup = tr.onpointercancel = e => { if (x0 === null) return; const d = x0 - e.clientX, i = Math.round(s0 / tr.clientWidth); x0 = null; if (!tr.classList.contains("drag")) return; tr.classList.remove("drag"); go(Math.max(0, Math.min(n - 1, d > 60 ? i + 1 : d < -60 ? i - 1 : i))); };
+  return n > 1 ? setInterval(() => { if (!tr.classList.contains("drag")) go(idx() + 1); }, ms) : 0;
+};
 const closeRow = '<div class="xrow"><button type="button" class="xbtn" onclick="this.closest(\'dialog\').close()">Close</button></div>';
 /* ---------- Auth ---------- */
 function authForm(signup) {
@@ -94,13 +105,18 @@ function initShop() {
   let wish = []; try { wish = JSON.parse(localStorage.getItem("bk_wish")) || []; } catch { }
   const F = { g: "", c: "", b: "", sale: false, nw: false };
   let S = {};
-  const applyHome = () => {
+  let pt, sig = "";
+  const promoList = () => {
     const nw = products[0], mx = Math.max(0, ...products.map(dis)), sp = products.filter(p => dis(p) === mx)[0] || nw;
-    [["#pNew", S.p1 || {}, { tag: "", title: "Get the best. For less.", text: "Quality sneakers at small prices.", btn: "Shop now", img: nw && imgsOf(nw)[0] }],
-     ["#pSale", S.p2 || {}, { tag: "Limited time", title: mx ? `Up to ${mx}% off` : "Big savings", text: "Don't miss out on these deals.", btn: "Shop sale", img: sp && imgsOf(sp)[0] }]].forEach(([id, c, d]) => {
-      const el = $(id), v = k => c[k] || d[k] || ""; el.querySelector("small").textContent = v("tag"); el.querySelector("h3").textContent = v("title"); el.querySelector("p").textContent = v("text"); el.querySelector("button").textContent = v("btn");
-      const im = v("img"); el.querySelector(".pim").style.backgroundImage = im ? `url('${im}')` : "none";
-    });
+    const D = [{ tag: "Limited time", title: mx ? `Up to ${mx}% off` : "Big savings", text: "Don't miss out on these deals.", btn: "Shop sale", img: sp && imgsOf(sp)[0] }, { tag: "", title: "Get the best. For less.", text: "Quality sneakers at small prices.", btn: "Shop now", img: nw && imgsOf(nw)[0] }];
+    return (S.promos || [S.p2 || {}, S.p1 || {}]).map((c, i) => { const d = D[i] || {}, v = k => c[k] || d[k] || ""; return { tag: v("tag"), title: v("title"), text: v("text"), btn: v("btn") || "Shop now", img: v("img") }; });
+  };
+  const applyHome = () => {
+    const l = promoList(), key = JSON.stringify([l, S.trust]); if (key === sig) return; sig = key;
+    clearInterval(pt); const tr = $("#ptrack");
+    tr.innerHTML = l.map((b, i) => `<div class="promo ${i % 2 ? "lt" : "dk"}"><div><small>${esc(b.tag)}</small><h3>${esc(b.title)}</h3><p>${esc(b.text)}</p><button class="${i % 2 ? "white" : "lime"}" ${i === 0 ? 'data-f="sale"' : "data-all"}>${esc(b.btn)}</button></div><div class="pim" style="background-image:${b.img ? `url('${esc(b.img)}')` : "none"}"></div></div>`).join("");
+    $("#ppg").innerHTML = l.length > 1 ? l.map(() => "<button aria-label='Banner'></button>").join("") : "";
+    pt = slider(tr, [...$("#ppg").children], l.length, 5000);
     $("#trust").innerHTML = (S.trust || DEF_TRUST).map((t, i) => `<div>${TRUST_IC[i % 5]}<span><b>${esc(t.title)}</b><small>${esc(t.sub)}</small></span></div>`).join("");
   };
   onSnapshot(doc(db, "settings", "home"), sn => { S = sn.data() || {}; applyHome(); }, () => { });
@@ -134,10 +150,9 @@ function initShop() {
     tr.onpointerdown = e => { if (e.pointerType === "mouse") { x0 = e.clientX; s0 = tr.scrollLeft; } };
     tr.onpointermove = e => { if (x0 === null) return; if (!tr.classList.contains("drag") && Math.abs(e.clientX - x0) > 6) { tr.classList.add("drag"); tr.setPointerCapture(e.pointerId); } if (tr.classList.contains("drag")) tr.scrollLeft = s0 - (e.clientX - x0); };
     tr.onpointerup = tr.onpointercancel = e => { if (x0 === null) return; const d = x0 - e.clientX, i = Math.round(s0 / tr.clientWidth); x0 = null; if (!tr.classList.contains("drag")) return; tr.classList.remove("drag"); go(Math.max(0, Math.min(n - 1, d > 60 ? i + 1 : d < -60 ? i - 1 : i))); };
-    if (n > 1) ht = setInterval(() => { if (!tr.matches(":hover") && !tr.classList.contains("drag")) go(idx() + 1); }, 6000);
+    if (n > 1) ht = setInterval(() => { if (!tr.matches(":hover") && !tr.classList.contains("drag")) go(idx() + 1); }, 5000);
   };
   onSnapshot(query(collection(db, "banners"), orderBy("createdAt")), sn => hero(sn.docs.map(d => d.data())), () => hero([]));
-  $("#nl").onsubmit = async e => { e.preventDefault(); try { await addDoc(collection(db, "subscribers"), { email: e.target.elements.email.value, createdAt: serverTimestamp() }); e.target.reset(); toast("Subscribed!"); } catch { toast("Could not subscribe."); } };
   $("#searchBtn").onclick = () => { const b = $("#searchBox"); b.classList.toggle("on"); b.focus(); };
   $("#searchBox").oninput = render;
   $("#authBtn").onclick = () => user ? signOut(auth) : openAuth();
@@ -312,23 +327,32 @@ function initAdmin() {
     if (v === "banners") {
       view.innerHTML = `<h1>Banner</h1><p class="sub" style="margin-bottom:16px">Top banner pictures. Press + to add one.</p><div class="bgrid" id="bl"></div><h2 style="margin:32px 0 12px">Bottom sections</h2><div id="hs"></div>`;
       let bs = [], HS = {};
-      $("#hs").innerHTML = [["p1", "Just dropped banner"], ["p2", "Sale banner"], ["trust", "Info strip (bottom of the page)"]].map(([k, t]) => `<div class="row"><strong>${t}</strong><button data-hs="${k}">Edit</button></div>`).join("");
-      unsubs.push(onSnapshot(doc(db, "settings", "home"), sn => HS = sn.data() || {}));
+      const plist = () => HS.promos || [HS.p2 || {}, HS.p1 || {}];
+      const drawHs = () => { const n = plist().length; $("#hs").innerHTML = plist().map((_, i) => `<div class="row"><strong>Banner ${i + 1}</strong><span class="acts"><button data-pe="${i}">Edit</button>${n > 1 ? `<button class="link" data-pd="${i}">Delete</button>` : ""}</span></div>`).join("") + `<button class="plus slim" data-pa="1"><b>+</b>Add banner</button><div class="row"><strong>Info strip</strong><button data-hs="trust">Edit</button></div>`; };
+      const savePromos = async l => { try { await setDoc(doc(db, "settings", "home"), { promos: l }, { merge: true }); $("#dlg").close(); toast("Saved. The banner is updated."); } catch (x) { saveErr(x); } };
+      const editPromo = i => {
+        const l = plist(), c = l[i] || {};
+        modal(`<h2>Banner ${i + 1}</h2><form id="hf" autocomplete="off"><label>Picture URL<input name="img" value="${esc(c.img)}"></label>${upField("img", 1000)}<label>Small label<input name="tag" value="${esc(c.tag)}"></label><label>Title<input name="title" value="${esc(c.title)}"></label><label>Text<input name="text" value="${esc(c.text)}"></label><label>Button text<input name="btn" value="${esc(c.btn)}"></label><button class="solid" style="width:100%;margin-top:14px">Save</button></form>`);
+        $("#hf").onsubmit = ev => { ev.preventDefault(); const n = [...l]; n[i] = Object.fromEntries(new FormData(ev.target)); savePromos(n); };
+      };
+      unsubs.push(onSnapshot(doc(db, "settings", "home"), sn => { HS = sn.data() || {}; drawHs(); }));
+      drawHs();
       $("#hs").onclick = e => {
-        const k = e.target.dataset.hs; if (!k) return;
+        const t = e.target.dataset;
+        if (t.pe !== undefined) return editPromo(+t.pe);
+        if (t.pa) return editPromo(plist().length);
+        if (t.pd !== undefined) { if (confirm("Delete this banner?")) savePromos(plist().filter((_, i) => i !== +t.pd)); return; }
+        const k = t.hs; if (!k) return;
         if (k === "trust") {
           const T = [...(HS.trust || DEF_TRUST), {}, {}, {}, {}, {}].slice(0, 5);
-          modal(`<h2>Info strip</h2><p class="sub">Leave a title empty to hide that box.</p><form id="hf">${T.map((t, i) => `<div class="two"><label>Title<input name="t${i}" value="${esc(t.title)}"></label><label>Text<input name="s${i}" value="${esc(t.sub)}"></label></div>`).join("")}<button class="solid" style="width:100%;margin-top:14px">Save</button></form>`);
-          $("#hf").onsubmit = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)); const trust = [0, 1, 2, 3, 4].map(i => ({ title: f["t" + i].trim(), sub: f["s" + i].trim() })).filter(t => t.title); await setDoc(doc(db, "settings", "home"), { trust }, { merge: true }); $("#dlg").close(); toast("Saved."); };
+          modal(`<h2>Info strip</h2><p class="sub">Leave a title empty to hide that box.</p><form id="hf" autocomplete="off">${T.map((t, i) => `<div class="two"><label>Title<input name="t${i}" value="${esc(t.title)}"></label><label>Text<input name="s${i}" value="${esc(t.sub)}"></label></div>`).join("")}<button class="solid" style="width:100%;margin-top:14px">Save</button></form>`);
+          $("#hf").onsubmit = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)); const trust = [0, 1, 2, 3, 4].map(i => ({ title: f["t" + i].trim(), sub: f["s" + i].trim() })).filter(t => t.title); try { await setDoc(doc(db, "settings", "home"), { trust }, { merge: true }); $("#dlg").close(); toast("Saved."); } catch (x) { saveErr(x); } };
           return;
         }
-        const c = HS[k] || {};
-        modal(`<h2>${k === "p1" ? "Just dropped banner" : "Sale banner"}</h2><p class="sub">Leave a box empty to use the automatic one.</p><form id="hf"><label>Picture URL<input name="img" value="${esc(c.img)}"></label>${upField("img", 1000)}<label>Small label<input name="tag" value="${esc(c.tag)}"></label><label>Title<input name="title" value="${esc(c.title)}"></label><label>Text<input name="text" value="${esc(c.text)}"></label><label>Button text<input name="btn" value="${esc(c.btn)}"></label><button class="solid" style="width:100%;margin-top:14px">Save</button></form>`);
-        $("#hf").onsubmit = async ev => { ev.preventDefault(); await setDoc(doc(db, "settings", "home"), { [k]: Object.fromEntries(new FormData(ev.target)) }, { merge: true }); $("#dlg").close(); toast("Saved."); };
       };
       const edit = (b, id) => {
         modal(`<h2>${id ? "Edit" : "New"} banner</h2><form id="bf"><label>Banner picture URL (wide picture, about 2100×800)<input name="image" value="${esc(b.image)}" required></label>${upField("image", 1800)}<button class="solid" style="width:100%;margin-top:14px">Save banner</button></form>`);
-        $("#bf").onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); if (id) await updateDoc(doc(db, "banners", id), d); else await addDoc(collection(db, "banners"), { ...d, createdAt: serverTimestamp() }); $("#dlg").close(); toast("Banner saved."); };
+        $("#bf").onsubmit = async e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); try { if (id) await updateDoc(doc(db, "banners", id), d); else await addDoc(collection(db, "banners"), { ...d, createdAt: serverTimestamp() }); $("#dlg").close(); toast("Banner saved."); } catch (x) { saveErr(x); } };
       };
       listen(query(collection(db, "banners"), orderBy("createdAt")), l => {
         bs = l;
