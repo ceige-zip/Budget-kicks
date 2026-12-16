@@ -30,6 +30,21 @@ let user = null, products = [], unsubs = [];
 
 function toast(t) { const el = $("#toast"); el.textContent = t; el.style.display = "block"; setTimeout(() => el.style.display = "none", 2500); }
 const isAdmin = u => u && ADMIN_EMAILS.includes(u.email);
+
+/* ---------- Email notifications (EmailJS) ----------
+   Fill these 3 values after you set up EmailJS (see the steps I sent you).
+   While they are empty, no emails are sent and nothing breaks. */
+const EMAIL = { service: "service_mrtscwd", template: "template_8gejet4", key: "nYvOJANdS4EU4aNOz" };
+const sendMail = async (to, subject, message) => {
+  if (!EMAIL.service || !EMAIL.template || !EMAIL.key || !to) return;
+  try { await fetch("https://api.emailjs.com/api/v1.0/email/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ service_id: EMAIL.service, template_id: EMAIL.template, user_id: EMAIL.key, template_params: { to_email: to, subject, message } }) }); } catch { }
+};
+const notifyOrder = (items, f) => {
+  const total = items.reduce((t, i) => t + Number(i.price), 0), lines = items.map(i => `• ${i.name} · Size ${i.size} · ${money(i.price)}`).join("\n");
+  const info = `Delivery: ${f.get("delivery")}\nAddress: ${f.get("address")}\nPhone: ${f.get("phone")}\nPayment: ${f.get("payment")}${f.get("ref") ? " (ref " + f.get("ref") + ")" : ""}`;
+  sendMail(ADMIN_EMAILS[0], "New order from " + user.email, `New order!\n\nCustomer: ${user.email}\n\n${lines}\n\nTotal: ${money(total)}\n\n${info}`);
+  sendMail(user.email, "We got your order · Budget Kicks", `Hi! Thanks for ordering from Budget Kicks.\n\n${lines}\n\nTotal: ${money(total)}\n\n${info}\n\nWe will update you when your order moves. You can also chat with us on the website.`);
+};
 const clearSubs = () => { unsubs.forEach(f => f()); unsubs = []; };
 const listen = (q, cb) => unsubs.push(onSnapshot(q, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => toast(e.code)));
 
@@ -47,7 +62,7 @@ const slider = (tr, dots, n, ms) => {
 const closeRow = '<div class="xrow"><button type="button" class="xbtn" onclick="this.closest(\'dialog\').close()">Close</button></div>';
 /* ---------- Auth ---------- */
 function authForm(signup) {
-  return `<h2>${signup ? "Sign up" : "Log in"}</h2>
+  return `<div class="ah"><img src="logo.png" alt=""><h2>${signup ? "Create your account" : "Welcome back"}</h2><p class="sub">${signup ? "Sign up to order your favorite pairs." : "Log in to order, chat and track your orders."}</p></div>
   <form id="af"><label>Email<input name="email" type="email" required></label>
   <label>Password<input name="password" type="password" minlength="6" required></label>
   ${signup ? "" : `<button type="button" class="link" id="fp" style="margin-top:10px;font-size:13px">Forgot password?</button>`}<p id="aerr" style="color:#b00;font-size:13px;margin-top:8px"></p>
@@ -65,7 +80,7 @@ function openAuth(signup = false) {
   };
   $("#af").onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    try { await (signup ? createUserWithEmailAndPassword : signInWithEmailAndPassword)(auth, f.get("email"), f.get("password")); d.close(); }
+    try { await (signup ? createUserWithEmailAndPassword : signInWithEmailAndPassword)(auth, f.get("email"), f.get("password")); d.close(); toast(signup ? "Account created. Welcome!" : "Welcome back!"); }
     catch (err) { $("#aerr").textContent = err.code.replace("auth/", "").replaceAll("-", " "); }
   };
 }
@@ -178,7 +193,7 @@ function initShop() {
     };
     const st = $("#sys"); if (st) st.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.g) SYS.g = b.dataset.g; if (b.dataset.u) SYS.u = b.dataset.u; st.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.g ? x.dataset.g === SYS.g : x.dataset.u === SYS.u)); document.querySelectorAll("#chips .chip").forEach(c => c.textContent = lab(p, c.dataset.s)); };
     if (p.soldOut) return;
-    $("#addCart").onclick = () => { cart.push({ id: p.id, size }); saveCart(); toast("Added to cart."); };
+    $("#addCart").onclick = () => { if (needLogin()) return; cart.push({ id: p.id, size }); saveCart(); toast("Added to cart."); };
     $("#buyNow").onclick = () => { if (needLogin()) return; orderForm(p, size); };
   }
 
@@ -212,7 +227,7 @@ function initShop() {
       const now = products.find(x => x.id === p.id);
       if (!now || now.soldOut) { $("#dlg").close(); return toast("Sorry, this item just sold out."); }
       await addDoc(collection(db, "orders"), { userId: user.uid, email: user.email, productId: p.id, name: p.name, price: p.price, size: sizeStr(p, f.get("size")), ...orderExtra(f), status: "To Ship", createdAt: serverTimestamp() });
-      $("#dlg").close(); toast("Order placed!");
+      notifyOrder([{ name: p.name, price: p.price, size: sizeStr(p, f.get("size")) }], f); $("#dlg").close(); toast("Order placed!");
     };
   }
 
@@ -236,12 +251,12 @@ function initShop() {
       e.preventDefault();
       if (!user) { openAuth(); return toast("Please log in or sign up first."); }
       if (!ok.length) return toast("Nothing available to check out.");
-      const f = new FormData(e.target), done = [];
+      const f = new FormData(e.target), done = [], items = [];
       for (const x of ok) {
         await addDoc(collection(db, "orders"), { userId: user.uid, email: user.email, productId: x.p.id, name: x.p.name, price: x.p.price, size: sizeStr(x.p, x.size), ...orderExtra(f), status: "To Ship", createdAt: serverTimestamp() });
-        done.push(x.i);
+        done.push(x.i); items.push({ name: x.p.name, price: x.p.price, size: sizeStr(x.p, x.size) });
       }
-      cart = cart.filter((_, i) => !done.includes(i)); saveCart(); $("#dlg").close(); toast(`${done.length} order(s) placed!`);
+      if (items.length) notifyOrder(items, f); cart = cart.filter((_, i) => !done.includes(i)); saveCart(); $("#dlg").close(); toast(`${done.length} order(s) placed!`);
     };
   }
   $("#ordersBtn").onclick = () => {
@@ -277,20 +292,52 @@ const reviewRows = (l, del) => l.map(r => `<div class="row"><div><strong>${"★"
 function initAdmin() {
   const view = $("#view"), nav = $("#adminNav");
   $("#outBtn").onclick = () => signOut(auth);
-  nav.onclick = e => e.target.dataset.v && show(e.target.dataset.v);
+  nav.onclick = e => { const b = e.target.closest("[data-v]"); if (b) show(b.dataset.v); };
   const home = document.createElement("a"); home.className = "btn"; home.href = "index.html"; home.target = "_blank"; home.textContent = "Home"; nav.prepend(home);
 
+  /* ---- new-chat alerts (sound, badge, browser notification) ---- */
+  const seenKey = "bk_chat_seen"; let seen = {}, lastList = [], chatsNow = {}, openUid = null, cw = null, first = true, ac = null;
+  try { seen = JSON.parse(localStorage.getItem(seenKey)) || {}; } catch { }
+  const saveSeen = () => { try { localStorage.setItem(seenKey, JSON.stringify(seen)); } catch { } };
+  const ts = c => c.updatedAt?.toMillis?.() || 0;
+  const isUnread = c => !String(c.last || "").startsWith("You: ") && ts(c) > (seen[c.id] || 0);
+  const badge = () => { const n = lastList.filter(isUnread).length, b = nav.querySelector('[data-v="chat"]'); b.innerHTML = n ? `Chat <i class="dot">${n}</i>` : "Chat"; document.title = (n ? `(${n}) ` : "") + "Budget Kicks · Admin"; };
+  const markSeen = uid => { seen[uid] = chatsNow[uid] || Date.now(); saveSeen(); badge(); };
+  const unlock = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { } };
+  document.addEventListener("click", unlock);
+  const beep = () => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + .6); o.start(); o.stop(ac.currentTime + .6); };
+  const ping = c => {
+    beep(); navigator.vibrate?.(200); toast("New message from " + c.email);
+    try { if ("Notification" in window && Notification.permission === "granted") new Notification("New chat message", { body: `${c.email}: ${c.last}`, icon: "logo.png" }); } catch { }
+  };
+  const stopWatch = () => { if (cw) cw(); cw = null; };
+  const startWatch = () => {
+    stopWatch(); first = true;
+    cw = onSnapshot(query(collection(db, "chats"), orderBy("updatedAt", "desc")), sn => {
+      lastList = sn.docs.map(d => ({ id: d.id, ...d.data() })); lastList.forEach(c => chatsNow[c.id] = ts(c));
+      if (first && localStorage.getItem(seenKey) === null) { lastList.forEach(c => seen[c.id] = ts(c)); saveSeen(); }
+      if (!first) sn.docChanges().forEach(ch => {
+        if (ch.type === "removed" || ch.doc.metadata.hasPendingWrites) return; const c = { id: ch.doc.id, ...ch.doc.data() }; if (!isUnread(c)) return;
+        if (c.id === openUid && document.visibilityState === "visible") markSeen(c.id); else ping(c);
+      });
+      first = false; badge();
+    }, () => { });
+  };
+  const nb = document.createElement("button"); nb.textContent = "Enable alerts"; nb.id = "notifBtn"; nav.insertBefore(nb, $("#outBtn"));
+  if ("Notification" in window && Notification.permission === "granted") nb.hidden = true;
+  nb.onclick = async () => { unlock(); beep(); try { if ("Notification" in window) await Notification.requestPermission(); } catch { } nb.hidden = true; toast("Alerts on. Keep this page open to get them."); };
+
   function gate(msg) {
-    nav.hidden = true; clearSubs();
+    nav.hidden = true; clearSubs(); stopWatch();
     view.innerHTML = `<div class="panel" style="max-width:380px;margin:40px auto"><h2>Admin</h2><p class="sub">${msg}</p>
       <form id="lf"><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label>
       <button class="solid" style="width:100%;margin-top:14px">Log in</button></form></div>`;
     $("#lf").onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { await signInWithEmailAndPassword(auth, f.get("email"), f.get("password")); } catch (err) { toast(err.code); } };
   }
-  window.__gate = gate; window.__open = () => { nav.hidden = false; show("products"); };
+  window.__gate = gate; window.__open = () => { nav.hidden = false; startWatch(); show("products"); };
 
   function show(v) {
-    clearSubs();
+    clearSubs(); openUid = null;
     if (v === "products") {
       view.innerHTML = `<h1>Edit list</h1><div class="panel"><h2 id="ph">Add product</h2><form id="pf">
         <div class="two"><label>Name<input name="name" required></label><div class="two"><label>Sale price (₱)<input name="price" type="number" min="0" required></label><label>Original price (₱, optional)<input name="oldPrice" type="number" min="0"></label></div></div>
@@ -365,25 +412,27 @@ function initAdmin() {
       };
     }
     if (v === "orders" || v === "history") {
-      const hist = v === "history", live = ["To Ship", "To Receive"];
+      const hist = v === "history", live = ["To Ship", "To Receive"]; let cur = [];
       view.innerHTML = `<h1>${hist ? "History" : "Orders"}</h1>${hist ? `<p class="sub" id="tot" style="margin-bottom:12px"></p>` : ""}<div id="ol"></div>`;
       listen(query(collection(db, "orders"), orderBy("createdAt", "desc")), all => {
-        const l = all.filter(o => live.includes(o.status) !== hist);
+        cur = all; const l = all.filter(o => live.includes(o.status) !== hist);
         if (hist) $("#tot").textContent = `Completed sales: ${money(l.filter(o => o.status === "Completed").reduce((t, o) => t + Number(o.price), 0))}`;
         $("#ol").innerHTML = l.map(o => `<div class="row"><div><strong>${esc(o.name)}</strong> · Size ${esc(o.size)} · ${money(o.price)}<br><small>${o.createdAt ? o.createdAt.toDate().toLocaleDateString() : ""} · ${esc(o.email)} · ${esc(o.phone)}<br>${esc(o.delivery || "Ship")}: ${esc(o.address)}<br>Payment: ${esc(o.payment || "Cash")}${o.paymentRef ? " · Ref " + esc(o.paymentRef) : ""}</small></div>
           <span class="acts"><button data-paid="${o.id}" data-p="${o.paid ? 0 : 1}">${o.paid ? "Paid ✓" : "Mark paid"}</button><select data-oid="${o.id}" style="width:auto">${STATUSES.map(s => `<option ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}</select></span></div>`).join("") || `<p class="empty">${hist ? "No finished orders yet." : "No active orders."}</p>`;
       });
-      $("#ol").onclick = e => { const id = e.target.dataset.paid; if (id) updateDoc(doc(db, "orders", id), { paid: e.target.dataset.p === "1" }).then(() => toast("Payment updated.")); };
-      $("#ol").onchange = e => { const id = e.target.dataset.oid; if (id) updateDoc(doc(db, "orders", id), { status: e.target.value }).then(() => toast(live.includes(e.target.value) === hist ? "Status updated. Order moved." : "Status updated.")); };
+      $("#ol").onclick = e => { const id = e.target.dataset.paid, pd = e.target.dataset.p === "1"; if (id) updateDoc(doc(db, "orders", id), { paid: pd }).then(() => { const o = cur.find(x => x.id === id); if (pd && o) sendMail(o.email, "Payment received · Budget Kicks", `Hi! We received your payment for ${o.name} (Size ${o.size}). Thank you!`); toast("Payment updated."); }); };
+      $("#ol").onchange = e => { const id = e.target.dataset.oid, val = e.target.value; if (id) updateDoc(doc(db, "orders", id), { status: val }).then(() => { const o = cur.find(x => x.id === id); if (o) sendMail(o.email, "Order update · Budget Kicks", `Hi! Your order for ${o.name} (Size ${o.size}) is now: ${val}.
+
+Thank you for shopping with Budget Kicks!`); toast(live.includes(val) === hist ? "Status updated. Order moved." : "Status updated."); }); };
     }
     if (v === "chat") {
       view.innerHTML = `<h1>Chat</h1><div class="two" style="grid-template-columns:240px 1fr"><div id="cu"></div><div id="ct"><p class="empty">Select a customer.</p></div></div>`;
       listen(query(collection(db, "chats"), orderBy("updatedAt", "desc")), l => {
-        $("#cu").innerHTML = l.map(c => `<div class="row"><button class="link" data-uid="${c.id}" data-em="${esc(c.email)}" style="text-align:left">${esc(c.email)}<br><small>${esc(c.last)}</small></button></div>`).join("") || `<p class="empty">No chats yet.</p>`;
+        $("#cu").innerHTML = l.map(c => `<div class="row"><button class="link" data-uid="${c.id}" data-em="${esc(c.email)}" style="text-align:left">${esc(c.email)}${isUnread(c) ? ' <span class="tag done">New</span>' : ""}<br><small>${esc(c.last)}</small></button></div>`).join("") || `<p class="empty">No chats yet.</p>`;
       });
       let thread = () => {};
       $("#cu").onclick = e => {
-        const b = e.target.closest("[data-uid]"); if (!b) return; const uid = b.dataset.uid; thread();
+        const b = e.target.closest("[data-uid]"); if (!b) return; const uid = b.dataset.uid; thread(); openUid = uid; markSeen(uid); b.querySelector(".tag")?.remove();
         $("#ct").innerHTML = `<h2>${b.dataset.em}</h2><div class="chat" id="cl"></div>${sendBox}`;
         thread = onSnapshot(query(collection(db, "chats", uid, "messages"), orderBy("createdAt")), s => { const c = $("#cl"); c.innerHTML = bubbles(s.docs.map(d => d.data()), "admin"); c.scrollTop = c.scrollHeight; });
         unsubs.push(() => thread());
@@ -399,7 +448,8 @@ function initAdmin() {
 }
 
 /* ---------- Boot ---------- */
-if (page === "shop") initShop(); else initAdmin();
+if (page === "shop" && !$("#ptrack")) document.body.insertAdjacentHTML("afterbegin", '<p style="background:#d11;color:#fff;padding:12px;text-align:center">Your index.html is outdated. Replace it with the newest index.html, then press Ctrl+F5.</p>');
+else if (page === "shop") initShop(); else initAdmin();
 onAuthStateChanged(auth, u => {
   user = u;
   if (page === "shop") { $("#authBtn").textContent = u ? "Log out" : "Log in"; if (u && $("#dlg").open && $("#af")) $("#dlg").close(); }
